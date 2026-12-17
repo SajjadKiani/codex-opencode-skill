@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 
+import board
+
 MODELS = {"flash": "deepseek/deepseek-flash", "pro": "deepseek/deepseek-v4-pro"}
 
 
@@ -69,6 +71,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=MODELS, default="flash")
     parser.add_argument("--edit", action="store_true", help="Allow workspace edits. Shell remains disabled.")
+    assignment = parser.add_mutually_exclusive_group()
+    assignment.add_argument("--task", type=int, help="Claim a queued Kanban card by number")
+    assignment.add_argument("--title", help="Short Kanban title, separate from the private prompt")
     parser.add_argument("--cwd", type=Path, default=Path.cwd())
     parser.add_argument("--check", action="store_true", help="Check CLI model visibility without inference.")
     parser.add_argument("--timeout", type=int, default=600, help="Task timeout in seconds")
@@ -87,6 +92,31 @@ def main():
         if not prompt:
             parser.error("Provide a nonempty task on standard input.")
     model = MODELS[args.model]
+    if args.check:
+        run(exe, args, model, prompt)
+        return
+    with board.database() as db:
+        if args.task is not None:
+            key = args.task
+            title = board.claim(db, key, args.model, args.edit)
+        else:
+            title = args.title or ("Implement changes" if args.edit else "Review workspace")
+            key = board.create(db, title, args.cwd.name[:100] or "Workspace", args.model, args.edit)
+            board.claim(db, key, args.model, args.edit)
+    print(f"OpenCode board · OC-{key:03}", file=sys.stderr, flush=True)
+    failure = "Run failed. Check the runner and inspect any partial changes."
+    try:
+        run(exe, args, model, prompt, key, title)
+        failure = None
+    except subprocess.TimeoutExpired:
+        failure = "Run timed out. Check for partial changes."
+        raise
+    finally:
+        with board.database() as db:
+            board.finish(db, key, failure)
+
+
+def run(exe, args, model, prompt, key=None, title=""):
     with tempfile.TemporaryDirectory(prefix="codex-opencode-") as config_dir:
         env = environment(config_dir, model, args.edit)
         # The CLI may prefer the inherited shell PWD over the process cwd.
@@ -100,7 +130,7 @@ def main():
         agent = "build" if args.edit else "plan"
         print(f"Delegating via {agent} to {model}", file=sys.stderr, flush=True)
         events = invoke(exe, ["run", "--dir", str(args.cwd), "--model", model,
-                              "--agent", agent, "--format", "json"],
+                              "--agent", agent, "--format", "json", "--title", f"OC-{key:03} · {title}"],
                         env, args.cwd, args.timeout, prompt)
         print(answer(events))
 

@@ -1,0 +1,12 @@
+[Unit]
+Description=OpenCode local task board
+
+[Service]
+ExecStart=/usr/bin/python3 -B %h/.codex/skills/opencode/scripts/board.py serve
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -47,7 +48,7 @@ class DelegateTest(unittest.TestCase):
         stub.chmod(0o755)
         self.env = dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"],
                         STUB_MODELS=FLASH + "\n" + PRO, OPENCODE_CONFIG="other.json",
-                        OPENCODE_CONFIG_DIR="/wrong/path", PWD=str(self.root))
+                        OPENCODE_CONFIG_DIR="/wrong/path", PWD=str(self.root), XDG_STATE_HOME=str(self.root / "state"))
 
     def call(self, *args, task="--model unrelated\n$(exit 1)"):
         return subprocess.run([sys.executable, str(SCRIPT), "--cwd", str(self.target), *args],
@@ -60,7 +61,7 @@ class DelegateTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), "result")
                 run = json.loads(self.record.read_text())
-                self.assertEqual(run["args"], ["--dir", str(self.target), "--model", model,
+                self.assertEqual(run["args"][:-2], ["--dir", str(self.target), "--model", model,
                                               "--agent", agent, "--format", "json"])
                 self.assertEqual(run["stdin"], "--model unrelated\n$(exit 1)")
                 conf = run["config"]
@@ -69,6 +70,19 @@ class DelegateTest(unittest.TestCase):
                 self.assertEqual(conf["small_model"], FLASH)
                 self.assertEqual(conf["permission"]["*"], "deny")
                 self.assertEqual(conf["permission"]["edit"] == "deny", agent == "plan")
+
+    def test_success_failure_and_privacy(self):
+        dbpath = self.root / "state/codex-opencode/board.db"
+        self.assertEqual(self.call("--check").returncode, 0)
+        self.assertFalse(dbpath.exists())
+        self.assertEqual(self.call("--title","Audit",task="private prompt").returncode,0)
+        self.env["STUB_ERROR"] = "1"
+        self.assertNotEqual(self.call("--title","Fail").returncode,0)
+        conn = sqlite3.connect(dbpath)
+        self.addCleanup(conn.close)
+        self.assertEqual(conn.execute("SELECT title,state,error IS NULL FROM tasks ORDER BY id").fetchall(),
+                         [("Audit","review",1),("Fail","review",0)])
+        self.assertNotIn("private prompt","".join(conn.iterdump()))
 
     def test_check_does_not_run(self):
         self.assertEqual(self.call("--check").returncode, 0)

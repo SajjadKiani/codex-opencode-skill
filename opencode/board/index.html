@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenCode · Task board</title>
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/board.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap top">
+<div class="brand"><img src="/mark.svg" width="32" alt="">OpenCode</div>
+<nav><button class="active" id="board" data-icon="board">Board</button><button id="activity" data-icon="pulse">Activity</button></nav>
+<div id="live" role="status">Connecting</div>
+</div></header>
+<main class="wrap">
+<div class="heading"><div><h1 id="page">Task board</h1><p id="stats"></p></div>
+<button class="primary" id="add" data-icon="plus">New task</button></div>
+<div class="tools">
+<label class="search"><span data-icon="search"></span><input type="search" id="query" placeholder="Search tasks" aria-label="Search tasks"><kbd>/</kbd></label>
+<label class="pick"><span data-icon="folder"></span><select id="project" aria-label="Project"><option value="">All projects</option></select><span data-icon="down"></span></label>
+<label class="pick"><span data-icon="bot"></span><select id="agent" aria-label="Agent"><option value="">All agents</option><option value="flash">DeepSeek Flash</option><option value="pro">DeepSeek V4 Pro</option></select><span data-icon="down"></span></label>
+<button id="reset" hidden>Clear filters</button>
+</div>
+<div id="columns"></div>
+<div id="feed" hidden></div>
+</main>
+<dialog id="compose">
+<form id="create">
+<div class="line"><h2>New task</h2><button type="button" class="close" data-icon="close" aria-label="Close"></button></div>
+<label>Task title<input name="title" placeholder="What needs doing?" required maxlength="120" autofocus></label>
+<label>Project<input name="project" required list="projects" maxlength="100" placeholder="Workspace name"></label>
+<datalist id="projects"></datalist>
+<label>Instructions <small>Optional</small><textarea name="notes" rows="3" maxlength="2000" placeholder="Scope, files and acceptance criteria"></textarea></label>
+<div class="pair"><label>Agent<select name="model"><option value="flash">DeepSeek Flash</option><option value="pro">DeepSeek V4 Pro</option></select></label>
+<label>Access<select name="access"><option value="read">Read only</option><option value="edit">Allow edits</option></select></label></div>
+<p>Queueing a card is free. Start it from Codex to send the task to DeepSeek.</p>
+<div class="actions"><button type="button" class="close secondary">Cancel</button><button class="primary">Add to queue</button></div>
+</form>
+</dialog>
+<dialog id="detail"></dialog>
+<div id="toast" hidden role="status"></div>
+</body></html>
