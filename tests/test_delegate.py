@@ -15,15 +15,29 @@ PRO = "deepseek/deepseek-v4-pro"
 
 STUB = r'''#!/usr/bin/env python3
 import json, os, pathlib, sys
-assert sys.argv[1] == "--pure"
+version = os.environ.get("STUB_VERSION", "1.19.6")
+if sys.argv[1:] == ["--version"]:
+    print(version)
+    sys.exit()
+if "2.6.7" in version:
+    command = sys.argv[1]
+    assert sys.argv[2] == "--standalone"
+    assert "--pure" not in sys.argv and "--dir" not in sys.argv
+else:
+    assert version == "1.19.6"
+    assert sys.argv[1] == "--pure"
+    command = sys.argv[2]
 assert pathlib.Path.cwd() == pathlib.Path(os.environ["PWD"])
 assert os.environ["OPENCODE_DISABLE_PROJECT_CONFIG"] == "1"
+assert os.environ["OPENCODE_DISABLE_CLAUDE_CODE"] == "1"
 assert "OPENCODE_CONFIG" not in os.environ
 assert "OPENCODE_CONFIG_DIR" not in os.environ
-if sys.argv[2] == "models":
+if command == "models":
     print(os.environ["STUB_MODELS"])
     sys.exit()
-assert sys.argv[2] == "run"
+assert command == "run"
+with open("calls", "a") as calls:
+    print(command, file=calls)
 config = json.loads(os.environ["OPENCODE_CONFIG_CONTENT"])
 pathlib.Path("run.json").write_text(json.dumps({
     "args": sys.argv[3:], "config": config, "stdin": sys.stdin.read()
@@ -54,7 +68,14 @@ class DelegateTest(unittest.TestCase):
         return subprocess.run([sys.executable, str(SCRIPT), "--cwd", str(self.target), *args],
                               cwd=self.root, env=self.env, input=task, capture_output=True, text=True)
 
-    def test_modes(self):
+    def test_legacy_modes(self):
+        self.check_modes(["--dir", str(self.target)])
+
+    def test_standalone_modes(self):
+        self.env["STUB_VERSION"] = "opencode v2.6.7"
+        self.check_modes([])
+
+    def check_modes(self, directory_args):
         for args, model, agent in [
             ([], FLASH, "plan"),
             (["--edit"], FLASH, "build"),
@@ -67,7 +88,7 @@ class DelegateTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), "result")
                 run = json.loads(self.record.read_text())
-                self.assertEqual(run["args"][:-2], ["--dir", str(self.target), "--model", model,
+                self.assertEqual(run["args"][:-2], [*directory_args, "--model", model,
                                               "--agent", agent, "--format", "json"])
                 self.assertEqual(run["stdin"], "--model unrelated\n$(exit 1)")
                 conf = run["config"]
@@ -75,7 +96,10 @@ class DelegateTest(unittest.TestCase):
                 self.assertEqual(conf["model"], model)
                 self.assertEqual(conf["small_model"], FLASH)
                 self.assertEqual(conf["permission"]["*"], "deny")
-                self.assertEqual(conf["permission"]["edit"] == "deny", agent == "plan")
+                files = conf["permission"]["read"]
+                for pattern in (".git/*", "_secret/*", ".ssh/*", "*/_secret/*", "*.env"):
+                    self.assertEqual(files[pattern], "deny")
+                self.assertEqual(conf["permission"]["edit"], "deny" if agent == "plan" else files)
 
     def test_success_failure_and_privacy(self):
         dbpath = self.root / "state/codex-opencode/board.db"
@@ -93,6 +117,23 @@ class DelegateTest(unittest.TestCase):
     def test_check_does_not_run(self):
         self.assertEqual(self.call("--check").returncode, 0)
         self.assertFalse(self.record.exists())
+
+    def test_v2_check_and_failure_do_not_retry(self):
+        self.env.update(STUB_VERSION="2.6.7", STUB_ERROR="1")
+        self.assertEqual(self.call("--check").returncode, 0)
+        self.assertFalse(self.record.exists())
+        result = self.call()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertNotIn("secret payload", result.stderr)
+        self.assertEqual((self.target / "calls").read_text(), "run\n")
+
+    def test_unknown_version_stops_before_inference(self):
+        for version in ("opencode v3.0.0", "", "invalid version"):
+            self.env["STUB_VERSION"] = version
+            result = self.call()
+            self.assertIn("opencode --version", result.stderr)
+            self.assertFalse(self.record.exists())
 
     def test_reject_unexpected_catalog(self):
         for models in [FLASH, PRO, "", FLASH + "\n" + PRO + "\nother/free"]:

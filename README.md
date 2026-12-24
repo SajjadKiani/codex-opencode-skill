@@ -6,7 +6,7 @@ Delegate a coding task from Codex to DeepSeek through the [OpenCode CLI](https:/
 
 ## Quick start
 
-You need Git, Codex, Python 3.9 or later with SQLite, and `opencode` on your PATH. Use a CLI that supports `--pure`, tested on Linux with OpenCode 1.19.6. If you haven't connected DeepSeek yet, run `opencode auth login` and choose DeepSeek.
+You need Git, Codex, Python 3.9 or later with SQLite, and `opencode` on your PATH. The helper detects OpenCode 1.x and 2.x automatically. It uses `--pure` on 1.x and a private `--standalone` server on 2.x. Tested on Linux with 1.19.6 and 2.6.7. If you haven't connected DeepSeek yet, run `opencode auth login` and choose DeepSeek.
 
 ```sh
 git clone https://github.com/SajjadKiani/codex-opencode-skill.git
@@ -72,7 +72,7 @@ To claim an existing card, replace `--title` with `--task 3` for OC-003. Match i
 ## Optional dashboard settings
 
 - **Change the port** with `python3 "$scripts/board.py" serve --port 9000`. Open the address printed by the server.
-- **Follow sessions started outside Codex** with `python3 "$scripts/board.py" serve --observe`. This reads metadata for new top-level sessions from OpenCode's local SQLite database. It depends on the installed OpenCode schema. Other models may appear in observed sessions. The delegation helper still allows only `deepseek/deepseek-flash` and `deepseek/deepseek-v4-pro`.
+- **Follow sessions started outside Codex** with `python3 "$scripts/board.py" serve --observe`. This reads metadata for new top-level sessions from OpenCode's local SQLite database. It supports both 1.x and 2.x session tables, including databases that contain both. Other models may appear in observed sessions. The delegation helper still allows only `deepseek/deepseek-flash` and `deepseek/deepseek-v4-pro`.
 - **Start at login on Linux** with the optional [systemd user service](examples/opencode-board.service). From the checkout, run the following commands if you use the default skill directory. For a custom `CODEX_HOME`, adjust the service path before enabling it.
 
 ```sh

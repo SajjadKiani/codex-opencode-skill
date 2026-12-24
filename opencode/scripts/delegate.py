@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -19,8 +20,10 @@ def environment(config_dir, model, edit):
     # Keep OpenCode's normal data directory for its credential store.
     env = {k: v for k, v in os.environ.items() if not k.startswith("OPENCODE_")}
     files = {"*": "allow", "*.env": "deny", "*.env.*": "deny",
-             "*.pem": "deny", "*.key": "deny", "*/.git/*": "deny",
-             "*/_secret/*": "deny", "*/.ssh/*": "deny"}
+             "*.pem": "deny", "*.key": "deny"}
+    # 2.x can evaluate paths relative to the workspace root.
+    for directory in (".git", "_secret", ".ssh"):
+        files[f"{directory}/*"] = files[f"*/{directory}/*"] = "deny"
     permissions = {"*": "deny", "read": files, "glob": "allow", "grep": "allow",
                    "edit": files if edit else "deny"}
     config = {
@@ -35,18 +38,32 @@ def environment(config_dir, model, edit):
         "formatter": False,
     }
     env.update(XDG_CONFIG_HOME=config_dir, OPENCODE_DISABLE_PROJECT_CONFIG="1",
-               OPENCODE_DISABLE_EXTERNAL_SKILLS="1", OPENCODE_CONFIG_CONTENT=json.dumps(config))
+               OPENCODE_DISABLE_EXTERNAL_SKILLS="1", OPENCODE_DISABLE_CLAUDE_CODE="1",
+               OPENCODE_CONFIG_CONTENT=json.dumps(config))
     return env
 
 
 def invoke(exe, args, env, cwd, timeout=45, prompt=""):
-    result = subprocess.run([exe, "--pure", *args], env=env, cwd=cwd, timeout=timeout,
+    result = subprocess.run([exe, *args], env=env, cwd=cwd, timeout=timeout,
                             input=prompt, capture_output=True, text=True)
     if result.returncode:
+        command = args[1] if args[0] == "--pure" else args[0]
         # Avoid echoing raw provider payloads, credentials, or source files.
-        raise RuntimeError(f"OpenCode {args[0]} exited with status {result.returncode}. "
+        raise RuntimeError(f"OpenCode {command} exited with status {result.returncode}. "
                            "Check the CLI version, connection and DeepSeek login.")
     return result.stdout
+
+
+def cli_commands(exe, env, cwd):
+    # Detect before inference. Never retry a potentially billable run with different flags.
+    version = invoke(exe, ["--version"], env, cwd).strip()
+    match = re.fullmatch(r"(?:opencode\s+)?v?([12])\.\d+\.\d+(?:[-+][\w.+-]+)?", version, re.I)
+    if not match:
+        raise RuntimeError("Expected OpenCode 1.x or 2.x. Check opencode --version.")
+    if match[1] == "1":
+        return ["--pure", "models"], ["--pure", "run", "--dir", str(cwd)]
+    # A private 2.x server inherits our isolated configuration and process cwd.
+    return ["models", "--standalone"], ["run", "--standalone"]
 
 
 def answer(events):
@@ -122,7 +139,8 @@ def run(exe, args, model, prompt, key=None, title=""):
         env = environment(config_dir, model, args.edit)
         # The CLI may prefer the inherited shell PWD over the process cwd.
         env["PWD"] = str(args.cwd)
-        visible = set(invoke(exe, ["models"], env, args.cwd).split())
+        models_cmd, run_cmd = cli_commands(exe, env, args.cwd)
+        visible = set(invoke(exe, models_cmd, env, args.cwd).split())
         if visible != set(MODELS.values()):
             raise RuntimeError("Expected exactly DeepSeek V4.1 Flash 1214 and V4 Pro. Check OpenCode version and login.")
         if args.check:
@@ -130,7 +148,7 @@ def run(exe, args, model, prompt, key=None, title=""):
             return
         agent = "build" if args.edit else "plan"
         print(f"Delegating via {agent} to {model}", file=sys.stderr, flush=True)
-        events = invoke(exe, ["run", "--dir", str(args.cwd), "--model", model,
+        events = invoke(exe, [*run_cmd, "--model", model,
                               "--agent", agent, "--format", "json", "--title", f"OC-{key:03} · {title}"],
                         env, args.cwd, args.timeout, prompt)
         print(answer(events))

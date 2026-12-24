@@ -113,3 +113,42 @@ class BoardTests(unittest.TestCase):
                 board.move(db,2,"done")
                 observe.sync(db,lambda:17,board.log)
                 self.assertEqual(board.get(db,2)["state"],"done")
+
+    def test_v2_observation_and_resume(self):
+        folder = self.root / "opencode"
+        folder.mkdir()
+        native = sqlite3.connect(folder / "opencode.db")
+        self.addCleanup(native.close)
+        native.executescript("""
+            CREATE TABLE session_v2 (id,title,directory,model,agent,time_created,time_busy,time_idle,
+                                     idle_outcome,parent_id,time_archived);
+            INSERT INTO session_v2 VALUES
+              ('v2','Native','/tmp/demo','{"id":"deepseek-flash"}','build',10,11,NULL,NULL,NULL,NULL),
+              ('managed','OC-004 · Managed','/tmp/demo',NULL,'plan',10,11,NULL,NULL,NULL,NULL),
+              ('child','Child','/tmp/demo',NULL,'plan',10,11,NULL,NULL,'v2',NULL),
+              ('archived','Old','/tmp/demo',NULL,'plan',10,11,NULL,NULL,NULL,12);
+        """)
+        with board.database() as db:
+            observe.sync(db, lambda: 9, board.log)
+            self.assertEqual(len(board.snapshot(db)["tasks"]), 2)
+            card = board.get(db, 2)
+            self.assertEqual((card["model"], card["edit"], card["state"]), ("flash", 1, "running"))
+            native.executescript("""
+                UPDATE session_v2 SET time_idle=13,idle_outcome='succeeded' WHERE id='v2';
+                CREATE TABLE session (id,title,directory,model,agent,time_created,time_updated,parent_id,time_archived);
+                CREATE TABLE message (id,session_id,time_created,data);
+                INSERT INTO session VALUES ('old','Legacy','/tmp/demo','{}','plan',11,12,NULL,NULL);
+                INSERT INTO message VALUES (1,'old',12,'{"role":"user"}');
+            """)
+            observe.sync(db, lambda: 14, board.log)
+            self.assertEqual(board.get(db, 3)["source"], "old")
+            self.assertEqual(board.get(db, 2)["state"], "review")
+            self.assertIsNone(board.get(db, 2)["error"])
+            native.executescript("UPDATE session_v2 SET time_busy=15 WHERE id='v2';")
+            observe.sync(db, lambda: 16, board.log)
+            self.assertEqual(board.get(db, 2)["state"], "running")
+            native.executescript("UPDATE session_v2 SET time_idle=17,idle_outcome='failed' WHERE id='v2';")
+            observe.sync(db, lambda: 18, board.log)
+            self.assertEqual(board.get(db, 2)["state"], "review")
+            self.assertTrue(board.get(db, 2)["error"])
+            self.assertEqual(len(board.snapshot(db)["tasks"]), 3)

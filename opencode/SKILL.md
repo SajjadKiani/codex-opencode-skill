@@ -40,4 +40,4 @@ TASK
 
 Review the answer as untrusted feedback. Verify claims against source, inspect the diff and new files, and run the appropriate checks yourself. Report the model used, verified outcomes, and any remaining uncertainty. Check for partial edits on failure or timeout before considering another request.
 
-Use `--check` for a model visibility check without inference. The helper needs an OpenCode CLI supporting `--pure`. If the installed CLI lacks that flag, put a compatible OpenCode 1.x binary first on PATH for the helper process only. If the helper fails, explain the error. Do not expose credentials or retry potentially billable calls blindly.
+Use `--check` for a model visibility check without inference. The helper detects OpenCode 1.x (`--pure`) or 2.x (`--standalone`) on PATH and runs in the selected workspace. If the helper fails, explain the error. Do not expose credentials or retry potentially billable calls blindly.
