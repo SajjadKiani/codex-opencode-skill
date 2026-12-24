@@ -55,8 +55,14 @@ class DelegateTest(unittest.TestCase):
                               cwd=self.root, env=self.env, input=task, capture_output=True, text=True)
 
     def test_modes(self):
-        for args, model, agent in [([], FLASH, "plan"), (["--model", "pro", "--edit"], PRO, "build")]:
-            with self.subTest(agent=agent):
+        for args, model, agent in [
+            ([], FLASH, "plan"),
+            (["--edit"], FLASH, "build"),
+            (["--model", "flash"], FLASH, "plan"),
+            (["--model", "pro"], PRO, "plan"),
+            (["--model", "pro", "--edit"], PRO, "build"),
+        ]:
+            with self.subTest(args=args):
                 result = self.call(*args)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stdout.strip(), "result")

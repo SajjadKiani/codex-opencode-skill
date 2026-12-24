@@ -69,7 +69,8 @@ def answer(events):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", choices=MODELS, default="flash")
+    parser.add_argument("--model", choices=MODELS, default=board.DEFAULT_MODEL,
+                        help="Default: DeepSeek V4.1 Flash 1214. Use pro for DeepSeek V4 Pro.")
     parser.add_argument("--edit", action="store_true", help="Allow workspace edits. Shell remains disabled.")
     assignment = parser.add_mutually_exclusive_group()
     assignment.add_argument("--task", type=int, help="Claim a queued Kanban card by number")
@@ -123,7 +124,7 @@ def run(exe, args, model, prompt, key=None, title=""):
         env["PWD"] = str(args.cwd)
         visible = set(invoke(exe, ["models"], env, args.cwd).split())
         if visible != set(MODELS.values()):
-            raise RuntimeError("Expected exactly DeepSeek V4 Pro and Flash. Check OpenCode version and login.")
+            raise RuntimeError("Expected exactly DeepSeek V4.1 Flash 1214 and V4 Pro. Check OpenCode version and login.")
         if args.check:
             print("\n".join(sorted(visible)))
             return

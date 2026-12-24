@@ -71,8 +71,8 @@ class BoardTests(unittest.TestCase):
         self.addCleanup(server.shutdown)
         url = f"http://127.0.0.1:{server.server_port}"
 
-        def post(origin):
-            data = dict(title="Review tests", project="Test", model="pro", edit=False)
+        def post(origin, **options):
+            data = dict(title="Review tests", project="Test", edit=False, **options)
             req = Request(url+"/api/tasks", data=json.dumps(data).encode(),
                           headers={"Content-Type":"application/json","Origin":origin})
             with urlopen(req) as response:
@@ -81,9 +81,11 @@ class BoardTests(unittest.TestCase):
             post("https://unrelated.example")
         self.assertEqual(bad.exception.code,403)
         bad.exception.close()
-        self.assertEqual(post(url)["id"],2)
+        self.assertEqual(post(url)["id"], 2)
+        self.assertEqual(post(url, model="pro")["id"], 3)
         with urlopen(url+"/api/board") as response:
-            self.assertEqual(len(json.load(response)["tasks"]),2)
+            tasks = {t["id"]: t["model"] for t in json.load(response)["tasks"]}
+            self.assertEqual(tasks, {1: "flash", 2: "flash", 3: "pro"})
 
     def test_native_observation(self):
         folder=self.root/"opencode"

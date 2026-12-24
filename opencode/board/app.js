@@ -18,7 +18,7 @@ const shapes = {
 const icon = key => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${shapes[key]}"/></svg>`;
 document.querySelectorAll('[data-icon]').forEach(n=>n.insertAdjacentHTML('afterbegin',icon(n.dataset.icon)));
 const esc = v => String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const nameOf = t => t.model==='pro'?'DeepSeek V4 Pro':t.model==='flash'?'DeepSeek Flash':t.model;
+const nameOf = t => t.model==='pro'?'DeepSeek V4 Pro':t.model==='flash'?'DeepSeek V4.1 Flash 1214':t.model;
 const agent = t => `<span class="agent"><span class="avatar ${t.model==="pro"?"pro":""}">${icon(["flash","pro"].includes(t.model)?t.model:"bot")}</span>${esc(nameOf(t))}</span>`;
 const code = id => 'OC-'+String(id).padStart(3,'0');
 const stamp = ms => new Date(ms).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -146,7 +146,7 @@ document.addEventListener('click',e=>{
  if(b.matches('.close')) b.closest('dialog').close();
  if(b.matches('#add,[data-new]')){
   form.elements.project.value=$('#project').value||form.elements.project.value;
-  if(['flash','pro'].includes($('#agent').value))form.elements.model.value=$('#agent').value;
+  form.elements.model.value='flash';
   compose.showModal();
  }
  if(b.dataset.id)openCard(Number(b.dataset.id));

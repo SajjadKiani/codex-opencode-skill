@@ -1,4 +1,4 @@
 interface:
   display_name: "OpenCode"
-  short_description: "Delegate coding tasks to DeepSeek Pro or Flash"
-  default_prompt: "Use $opencode to review the current changes with DeepSeek Flash and verify its findings."
+  short_description: "Delegate coding tasks to DeepSeek V4.1 Flash 1214"
+  default_prompt: "Use $opencode to review the current changes with DeepSeek V4.1 Flash 1214 and verify its findings."

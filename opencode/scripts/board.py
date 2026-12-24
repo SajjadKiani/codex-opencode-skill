@@ -11,7 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parents[1] / "board"
 STATES = ("queued", "running", "review", "done")
-MODELS = ("flash", "pro")
+DEFAULT_MODEL = "flash"
+MODELS = (DEFAULT_MODEL, "pro")
 PORT = 8757
 
 
@@ -179,7 +180,7 @@ class BoardHandler(BaseHTTPRequestHandler):
                 raise ValueError("Expected an object.")
             with database() as db:
                 if self.path == "/api/tasks":
-                    key = create(db, data["title"], data["project"], data["model"],
+                    key = create(db, data["title"], data["project"], data.get("model", DEFAULT_MODEL),
                                  data["edit"], data.get("notes",""))
                 elif self.path == "/api/move":
                     key = int(data["id"])
@@ -201,7 +202,8 @@ def main():
     add = sub.add_parser("add")
     add.add_argument("title")
     add.add_argument("--project", required=True)
-    add.add_argument("--model", choices=MODELS, default="flash")
+    add.add_argument("--model", choices=MODELS, default=DEFAULT_MODEL,
+                     help="Default: DeepSeek V4.1 Flash 1214. Use pro for DeepSeek V4 Pro.")
     add.add_argument("--edit", action="store_true")
     for action in ("show","done","requeue","reopen"):
         p = sub.add_parser(action)

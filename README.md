@@ -6,7 +6,7 @@ Delegate a coding task from Codex to DeepSeek through the [OpenCode CLI](https:/
 
 ## Quick start
 
-You need Git, Codex, Python 3.9 or later with SQLite, and `opencode` on your PATH. Tested on Linux with OpenCode 1.18.34. If you haven't connected DeepSeek yet, run `opencode auth login` and choose DeepSeek.
+You need Git, Codex, Python 3.9 or later with SQLite, and `opencode` on your PATH. Use a CLI that supports `--pure`, tested on Linux with OpenCode 1.19.6. If you haven't connected DeepSeek yet, run `opencode auth login` and choose DeepSeek.
 
 ```sh
 git clone https://github.com/SajjadKiani/codex-opencode-skill.git
@@ -26,11 +26,11 @@ The check lists the two allowed models without making a paid inference request. 
 
 ## Give Codex a task
 
-Choose a model and tell Codex what it may change. Both models support read-only work and editing.
+New tasks use **DeepSeek V4.1 Flash 1214** for planning, review and implementation. The skill uses OpenCode’s `deepseek/deepseek-flash` ID, which tracks [DeepSeek’s current Flash release](https://api-docs.deepseek.com/quick_start/pricing/). The provider can update that alias. Ask for Pro explicitly to use DeepSeek V4 Pro. Existing cards keep their selected model.
 
 | Model | Example prompt |
 | --- | --- |
-| DeepSeek Flash | `$opencode flash review src/parser.py for malformed input. Verify the findings.` |
+| DeepSeek V4.1 Flash 1214 (default) | `$opencode review src/parser.py for malformed input. Verify the findings.` |
 | DeepSeek V4 Pro | `$opencode pro fix the empty-input bug. Edit only src/parser.py and its tests.` |
 
 Each delegation creates a card. To plan work ahead of time, select **New task**, enter a project and instructions, and choose an agent and access level. Open the queued card, select **Copy Codex prompt**, and paste it into Codex in the intended workspace. The project name is a label. Check the working directory before starting.
@@ -52,11 +52,13 @@ From the target project, pass the instructions on standard input. Use a short, n
 
 ```sh
 scripts="${CODEX_HOME:-$HOME/.codex}/skills/opencode/scripts"
-python3 "$scripts/delegate.py" --model flash --title "Review parser edge cases" <<'TASK'
+python3 "$scripts/delegate.py" --title "Review parser edge cases" <<'TASK'
 Review src/parser.py for malformed input. Give a minimal failing example.
 TASK
 python3 "$scripts/board.py" list
 ```
+
+Omit `--model` for Flash or pass `--model pro` for Pro. This applies to both `delegate.py` and `board.py add`.
 
 To claim an existing card, replace `--title` with `--task 3` for OC-003. Match its model and access level, and supply the prompt on standard input. The runner prints the response in the terminal. Use `--edit` for implementation, `--cwd PATH` to select a workspace, or `--timeout SECONDS` to change the ten-minute timeout.
 
